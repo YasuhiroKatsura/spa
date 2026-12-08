@@ -49,12 +49,15 @@ terraform-fmt:
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
 
-.terraform-main-changes: # mainへのpushかつtfファイルの変更がある場合にのみ実行するルールを定義
+.HCPt-job:
   image:
-    name: hashicorp/terraform:1.16
+    name: hashicorp/terraform:${TERRAFORM_VERSION}
     entrypoint: [""]
   variables:
     TF_TOKEN_app_terraform_io: $TF_TOKEN_app_terraform_io
+
+.terraform-main-push: # mainへのMerge実行後の処理を定義
+  extends: .HCPt-job
   rules:
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == "main"'
       changes:
@@ -65,7 +68,7 @@ terraform-fmt:
     - when: never
 
 .terraform-plan:
-  extends: .terraform-main-changes
+  extends: .terraform-main-push
   stage: plan
   script:
     - $CI_SCRIPTS_DIR/tf_ci.sh plan "$AWS_ENV"
@@ -77,7 +80,7 @@ terraform-plan:
       - AWS_ENV: [dev, prd]
 
 .terraform-apply:
-  extends: .terraform-main-changes
+  extends: .terraform-main-push
   stage: apply
   script:
     - $CI_SCRIPTS_DIR/tf_ci.sh apply "$AWS_ENV"
