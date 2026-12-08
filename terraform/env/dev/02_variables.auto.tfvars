@@ -1,12 +1,3 @@
-# リソース起動/停止設定
-resource_flags = {
-  api_tasks_enabled     = true
-  api_stack_enabled     = true
-  frontend_edge_enabled = true
-  s3_enabled            = true
-  rds_enabled           = false
-}
-
 # S3設定
 frontend_s3_conf = {
   bucket_policy_file = "bucket_policy_frontend.json"
