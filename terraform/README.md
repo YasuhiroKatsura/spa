@@ -84,18 +84,53 @@ $ terraform init
 
 
 ## AWSリソース停止・削除方針
-- 利用しない期間はこまめにリソース削除してrunning costを抑える。
-- `resource_flags`で以下のリソース単位で制御する。
-  もっといい方法ありそうだがいったんこれでいく。
-  - リソース間の依存関係が強いのでもう少しまとまった単位で削除できるようにしたい。
-  - ステートフルなリソースは削除前にバックアップを取りたい。
+- 利用しない期間は、running costが発生するリソースを`resource_flags`でまとめて削除する。
+- `resource_flags`は削除・起動の対象範囲を制御するHCP TerraformのTerraform変数として管理する。
+- リポジトリの`02_variables.auto.tfvars`には`resource_flags`の値を持たせず、HCP Terraformの`dev` workspaceで値を管理する。
+- Slackからは変数を直接変更せず、GitLab Pipeline経由でworkspace変数を更新し、同じrunでplanとapplyを実行する。
 
-| リソース | 削除方針 | 注意点 |
+### resource_flagsの各変数
+
+| 変数 | 説明 | 備考 |
 | --- | --- | --- |
-| ECS Service / Task | `api_tasks_enabled = false`でECS Serviceを削除する | `api_stack_enabled`とは独立して存在を制御する。RDSを削除する場合はDB接続情報がなくなるためService / Task Definitionも削除される。 |
-| API Gateway | リクエスト課金のため、通信がなければAPI request料金は基本的に発生しない | APIだけを削除せず、削除する場合はVPC LinkやAPI側ALBなど関連リソースとまとめて扱う。 |
-| API Gateway VPC Link | 固定の時間料金は基本的にないため、通常は残してよい | 60日間通信がないと`INACTIVE`になり、次の通信時にENIの再作成で復旧に時間がかかることがある。 |
-| ALB | 停止機能はない。長期間使わない場合は削除を検討する | 通信がなくても時間料金が発生する。東京リージョンのApplication Load Balancerは約$0.0243/時（約$17.74/月・台）に加え、利用量に応じたLCU料金がある。現在のAPI用・Frontend用の2台で約$35.48/月（ALB時間料金のみ）。 |
-| RDS Aurora | `rds_enabled = false`で削除する | 現設定の`db.t3.medium` 1台は約$0.125/時（約$91.25/月）。停止は最長7日で自動起動するため長期停止に使わない。現状はデータ未投入のため単純削除とし、自動バックアップ・最終スナップショットは作成しない（`skip_final_snapshot = true`）。将来データを保持する場合は削除前バックアップと復元手順を実装する。 |
-| S3 Bucket | `s3_enabled = false`で削除する | 空でもBucket自体の月額料金は通常発生しない。削除時に中身も失うため、削除前に空であることを確認する。オブジェクトが残ると削除に失敗する。 |
-| S3 Interface VPC Endpoint | Frontend ALBと同じflagで削除する | 東京リージョンで約$0.014/時/AZ（約$10.22/月/AZ）。現在の2 AZ構成では約$20.44/月に加えてデータ処理料金がかかる。Frontend ALBのtarget attachmentはEndpoint ENIを参照するため、関連リソースをまとめて扱う。 |
+| `api_tasks_enabled` | ECS Serviceを作成・削除するフラグ | RDSが有効な場合にのみServiceを作成する。`api_stack_enabled`とは独立した制御である |
+| `api_stack_enabled` | API Gateway、JWT Authorizer、VPC Link、API用ALBと関連リソースを作成・削除するフラグ | ECS Serviceは維持または削除される。`api_tasks_enabled`とは別で制御する |
+| `frontend_edge_enabled` | Frontend用ALB、S3 VPC Endpoint、ACM証明書と関連リソースを作成・削除するフラグ | Frontendのエッジリソースをまとめて制御する。`true`にする場合は`s3_enabled=true`が必要 |
+| `s3_enabled` | Frontend用S3バケットとバケット設定を作成・削除するフラグ | 削除時はバケット内オブジェクトも失うため、既存S3リソースは保護対象として原則`true`を維持する |
+| `rds_enabled` | Aurora cluster、instance、DB subnet groupと、必要に応じてECS Task Definition / Serviceを作成・削除するフラグ | ステートフルリソースであり、データ保持が必要な場合は削除前バックアップと復元手順が必要 |
+
+### 削除・起動時の組み合わせ
+
+削除時は、不要な課金リソースをまとめて削除し、既存S3バケットだけを保持する。
+
+```hcl
+resource_flags = {
+  api_tasks_enabled     = false
+  api_stack_enabled     = false
+  frontend_edge_enabled = false
+  s3_enabled            = true
+  rds_enabled           = false
+}
+```
+
+起動時は通常稼働する構成へ戻す。
+
+```hcl
+resource_flags = {
+  api_tasks_enabled     = true
+  api_stack_enabled     = true
+  frontend_edge_enabled = true
+  s3_enabled            = true
+  rds_enabled           = false
+}
+```
+
+この起動例では、ECS APIとFrontend、API Gateway、ALBは稼働するが、RDSはデータ未投入のため現在の設定のまま無効とする。
+
+### 変数間の依存関係
+
+- `api_tasks_enabled=true`かつ`rds_enabled=false`の場合、ECS Serviceは作成されない。
+- `rds_enabled=false`の場合、DB接続情報を含むECS Task Definitionも削除される。
+- `api_stack_enabled=true`の場合、FrontendのCORS設定にFrontend ALBが必要なため`frontend_edge_enabled=true`が必要。
+- `frontend_edge_enabled=true`の場合、FrontendがS3からコンテンツを配信するため`s3_enabled=true`が必要。
+- `s3_enabled=false`は、バケットが空であってもバージョンやオブジェクトの設定によって削除に失敗する可能性がある。既存バケットを残す場合は常に`s3_enabled=true`とする。
