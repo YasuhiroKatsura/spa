@@ -1,0 +1,97 @@
+variables:
+  TERRAFORM_VERSION: "1.16.0"
+  TFLINT_VERSION: "v0.50.0"
+  GITLEAKS_VERSION: "v8.30.1"
+  CI_SCRIPTS_DIR: "$CI_PROJECT_DIR/ci/scripts"
+
+# TFLint pluginのダウンロード結果をキャッシュ
+cache:
+  key: tflint-${CI_COMMIT_REF_SLUG}
+  paths:
+    - .tflint.d/plugins/
+
+stages:
+  - lint
+  - plan
+  - apply
+
+before_script:
+  - echo "Adding execute permission to scripts"
+  - chmod +x $CI_PROJECT_DIR/ci/scripts/*
+
+tflint:
+  stage: lint
+  image:
+    name: ghcr.io/terraform-linters/tflint:${TFLINT_VERSION}
+    entrypoint: [""]
+  script:
+    - $CI_SCRIPTS_DIR/tf_ci.sh lint
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+
+gitleaks:
+  stage: lint
+  image:
+    name: zricethezav/gitleaks:${GITLEAKS_VERSION}
+    entrypoint: [""]
+  script:
+    - $CI_SCRIPTS_DIR/gitleaks.sh
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+
+terraform-fmt:
+  stage: lint
+  image:
+    name: hashicorp/terraform:${TERRAFORM_VERSION}
+    entrypoint: [""]
+  script:
+    - $CI_SCRIPTS_DIR/tf_ci.sh fmt
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+
+.HCPt-job:
+  image:
+    name: hashicorp/terraform:${TERRAFORM_VERSION}
+    entrypoint: [""]
+  variables:
+    TF_TOKEN_app_terraform_io: $TF_TOKEN_app_terraform_io
+
+.terraform-main-push: # mainへのMerge実行後の処理を定義
+  extends: .HCPt-job
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == "main"'
+      changes:
+        - "terraform/env/$AWS_ENV/**/*"
+        - terraform/modules/**/*
+      exists:
+        - "terraform/env/$AWS_ENV/*.tf"
+    - when: never
+
+.terraform-plan:
+  extends: .terraform-main-push
+  stage: plan
+  script:
+    - $CI_SCRIPTS_DIR/tf_ci.sh plan "$AWS_ENV"
+
+terraform-plan:
+  extends: .terraform-plan
+  parallel:
+    matrix:
+      - AWS_ENV: [dev, prd]
+
+.terraform-apply:
+  extends: .terraform-main-push
+  stage: apply
+  script:
+    - $CI_SCRIPTS_DIR/tf_ci.sh apply "$AWS_ENV"
+
+terraform-apply:
+  extends: .terraform-apply
+  parallel:
+    matrix:
+      - AWS_ENV: [dev]
+  needs:
+    - job: terraform-plan
+      parallel:
+        matrix:
+          - AWS_ENV: dev
