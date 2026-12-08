@@ -59,11 +59,9 @@ $ pre-commit run --all-files # 全ファイルを対象に実行
 | State (dev/prd) | HCP Terraform | workspaceごとのstate管理 | Terraform CLIから利用 |
 
 ### 基本的な考え方
-- MR pipelineでgitleaks、terraform fmtを実行し、tflintとterraform validateはroot moduleを持つ全環境で実行する。mainへのマージはCI成功を必須にする。
-- pre-commitでは変更された環境だけをtflint・terraform validateし、共通moduleの変更時はroot moduleを持つ全環境を検査する。
 - mainへのpush後、変更された環境だけplanを実行する。共通moduleの変更時はroot moduleを持つ全環境をplanする。devに変更があればplan成功後にdevへ自動applyする。
-  - applyは手動承認なしで実行する。`ci/scripts/tf_ci.sh apply`の`terraform apply -auto-approve`が承認プロンプトを省略する。
-  - `terraform/env/prd`は現状planのみで、applyは自動実行しない。
+  - `terraform/env/dev`applyは手動承認なしで実行する。`ci/scripts/tf_ci.sh apply`の`terraform apply -auto-approve`が承認プロンプトを省略する。
+  - `terraform/env/prd`はplanのみで、applyは自動実行しない。
 - devのapplyはGitLab Runnerを唯一の起動元とする。二重実行を防ぐため、HCP Terraformのdev workspaceではVCS連携を解除し、古いWebhook/API起動も無効化する。
 - HCP TerraformのworkspaceはCLI-driven workflowにし、Execution ModeをRemoteにする。GitLab RunnerからTerraform CLIでrunを開始し、Terraformの実処理とAWSへの変更はHCP Terraform側で行い、HCP Terraformがstateを管理する。
   - Terraformの`cloud`設定とworkspaceは維持する。HCP TerraformへのtokenはGitLab CI変数として渡す。
