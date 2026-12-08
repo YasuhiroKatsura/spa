@@ -16,24 +16,6 @@ repos:
         language: system
         pass_filenames: false
 
-      - id: tflint-init
-        name: tflint init
-        entry: tflint --chdir=terraform/env/dev --config=../../.tflint.hcl --init
-        language: system
-        types: [terraform]
-        files: ^terraform/env/.*\.tf$
-        pass_filenames: false
-        verbose: true
-
-      - id: tflint
-        name: tflint
-        entry: tflint --chdir=terraform/env/dev --config=../../.tflint.hcl
-        language: system
-        types: [terraform]
-        files: ^terraform/env/.*\.tf$
-        pass_filenames: false
-        verbose: true
-
       - id: terraform-fmt
         name: terraform fmt
         entry: terraform fmt -recursive terraform/
@@ -42,11 +24,18 @@ repos:
         files: ^terraform/.*\.tf$
         pass_filenames: false
 
+      - id: tflint
+        name: tflint
+        entry: sh ci/scripts/tf_precommit.sh
+        args: [tflint]
+        language: system
+        files: &terraform_check_files '^(terraform/(env/|modules/).*\.tf|terraform/\.tflint\.hcl)$'
+        verbose: true
+
       - id: terraform-validate
         name: terraform validate
-        entry: terraform -chdir=terraform/env/dev validate -no-color
+        entry: sh ci/scripts/tf_precommit.sh
+        args: [validate]
         language: system
-        types: [terraform]
-        files: ^terraform/env/.*\.tf$
-        pass_filenames: false
+        files: *terraform_check_files
         verbose: true
