@@ -9,7 +9,6 @@ ENVS=""
 MODULES=""
 ALL_ENVS=false
 ALL_MODULES=false
-TFLINT_CONFIG_CHANGED=false
 
 add_env() {
   case " $ENVS " in
@@ -60,7 +59,8 @@ while [ "$#" -gt 0 ]; do
       fi
       ;;
     terraform/.tflint.hcl)
-      TFLINT_CONFIG_CHANGED=true
+      ALL_ENVS=true
+      ALL_MODULES=true
       ;;
   esac
 done
@@ -87,7 +87,7 @@ fi
 
 case "$CHECK" in
   tflint)
-    if [ -z "$ENVS" ] && [ -z "$MODULES" ] && [ "$TFLINT_CONFIG_CHANGED" != true ]; then
+    if [ -z "$ENVS" ] && [ -z "$MODULES" ]; then
       echo "No Terraform configurations matched the changed files." >&2
       exit 1
     fi
