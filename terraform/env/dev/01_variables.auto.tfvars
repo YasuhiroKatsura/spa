@@ -162,14 +162,20 @@ iam_conf = { # IAM設定
     task_execution = {
       name                    = "ecs-task-execution"
       description             = "permission for ECS Agent to execute tasks"
-      assume_role_policy_file = "trust_policy_task.json"
+      assume_role_policy_file = "trust_policy.json"
       assume_role_service     = "ecs-tasks.amazonaws.com"
     }
     task = {
       name                    = "ecs-task"
       description             = "permission for ECS Task to access AWS resources"
-      assume_role_policy_file = "trust_policy_task.json"
+      assume_role_policy_file = "trust_policy.json"
       assume_role_service     = "ecs-tasks.amazonaws.com"
+    }
+    lambda-resource-manage = {
+      name                    = "lambda-resource-manage"
+      description             = "permission for Lambda to access AWS resources"
+      assume_role_policy_file = "trust_policy_lambda_resource_manage.json"
+      assume_role_service     = "lambda.amazonaws.com"
     }
   }
 
@@ -189,6 +195,10 @@ iam_conf = { # IAM設定
     task_ssm = {
       role_key   = "task"
       policy_arn = "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore"
+    }
+    lambda-resource-manage = {
+      role_key   = "lambda-resource-manage"
+      policy_arn = "arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
     }
   }
 }
