@@ -81,4 +81,6 @@ variable "resource_manage_secret" {
     slack_signing_secret = string # Slackから届いたリクエストが改ざんされていないことを証明するためのToken
     gitlab_trigger_token = string # Gitlab Pipeline実行用のToken
   })
+
+  sensitive = true
 }
