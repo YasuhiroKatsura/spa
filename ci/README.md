@@ -54,14 +54,15 @@ $ pre-commit run --all-files # 全ファイルを対象に実行
 | Phase | 実行環境 | 用途 | トリガ |
 |---|---|---|---|
 | CI | GitLab Managed Runner | gitleaks、tflint、terraform fmt、terraform validate | MR |
-| CD (dev/prd) | GitLab Managed Runner | 変更環境のplan | mainへのpush |
-| CD (dev) | GitLab Managed Runner | dev環境のapply | dev関連の変更後、plan成功時 |
-| State (dev/prd) | HCP Terraform | workspaceごとのstate管理 | Terraform CLIから利用 |
+| CD (dev) | GitLab Managed Runner | dev環境のplan | mainへのTerraform変更push |
+| CD (dev) | GitLab Managed Runner | dev環境のapply | devのplan成功後 |
+| State (dev) | HCP Terraform | dev workspaceのstate管理 | Terraform CLIから利用 |
 
 ### 基本的な考え方
-- mainへのpush後、変更された環境だけplanを実行する。共通moduleの変更時はroot moduleを持つ全環境をplanする。devに変更があればplan成功後にdevへ自動applyする。
+- mainへのpush後、`terraform/env/dev`または共通moduleに変更があればdevのplanを実行し、成功後にdevへ自動applyする。
+  - `terraform/env/prd`にTerraform設定を追加した場合は、mainへの変更pushでplanのみ実行する。
   - `terraform/env/dev`applyは手動承認なしで実行する。`ci/scripts/tf_ci.sh apply`の`terraform apply -auto-approve`が承認プロンプトを省略する。
-  - `terraform/env/prd`はplanのみで、applyは自動実行しない。
+  - prdのapplyは自動実行しない。
 - devのapplyはGitLab Runnerを唯一の起動元とする。二重実行を防ぐため、HCP Terraformのdev workspaceではVCS連携を解除し、古いWebhook/API起動も無効化する。
 - HCP TerraformのworkspaceはCLI-driven workflowにし、Execution ModeをRemoteにする。GitLab RunnerからTerraform CLIでrunを開始し、Terraformの実処理とAWSへの変更はHCP Terraform側で行い、HCP Terraformがstateを管理する。
   - Terraformの`cloud`設定とworkspaceは維持する。HCP TerraformへのtokenはGitLab CI変数として渡す。

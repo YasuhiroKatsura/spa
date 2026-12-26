@@ -56,45 +56,60 @@ terraform-fmt:
   variables:
     TF_TOKEN_app_terraform_io: $TF_TOKEN_app_terraform_io
 
-.terraform-main-push: # mainへのMerge実行後の処理を定義
+.terraform-dev-main-push:
   extends: .HCPt-job
+  variables:
+    AWS_ENV: dev
   rules:
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == "main"'
       changes:
-        - "terraform/env/$AWS_ENV/**/*"
+        - terraform/env/dev/*.tf
+        - terraform/env/dev/**/*
+        - terraform/modules/**/*
+    - when: never
+
+.terraform-prd-main-push:
+  extends: .HCPt-job
+  variables:
+    AWS_ENV: prd
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == "main"'
+      changes:
+        - terraform/env/prd/*.tf
+        - terraform/env/prd/**/*
         - terraform/modules/**/*
       exists:
-        - "terraform/env/$AWS_ENV/*.tf"
+        - terraform/env/prd/*.tf
     - when: never
 
 .terraform-plan:
-  extends: .terraform-main-push
+  extends: .terraform-dev-main-push
   stage: plan
   script:
     - $CI_SCRIPTS_DIR/tf_ci.sh plan "$AWS_ENV"
 
 terraform-plan:
   extends: .terraform-plan
-  parallel:
-    matrix:
-      - AWS_ENV: [dev, prd]
+
+.terraform-prd-plan:
+  extends: .terraform-prd-main-push
+  stage: plan
+  script:
+    - $CI_SCRIPTS_DIR/tf_ci.sh plan "$AWS_ENV"
+
+terraform-plan-prd:
+  extends: .terraform-prd-plan
 
 .terraform-apply:
-  extends: .terraform-main-push
+  extends: .terraform-dev-main-push
   stage: apply
   script:
     - $CI_SCRIPTS_DIR/tf_ci.sh apply "$AWS_ENV"
 
 terraform-apply:
   extends: .terraform-apply
-  parallel:
-    matrix:
-      - AWS_ENV: [dev]
   needs:
     - job: terraform-plan
-      parallel:
-        matrix:
-          - AWS_ENV: dev
 
 terraform-resource-manage:
   extends: .HCPt-job
