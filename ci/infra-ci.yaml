@@ -1,5 +1,5 @@
 variables:
-  TERRAFORM_VERSION: "1.16.0"
+  TERRAFORM_VERSION: "1.17.0"
   TFLINT_VERSION: "v0.50.0"
   GITLEAKS_VERSION: "v8.30.1"
   CI_SCRIPTS_DIR: "$CI_PROJECT_DIR/ci/scripts"
@@ -95,3 +95,12 @@ terraform-apply:
       parallel:
         matrix:
           - AWS_ENV: dev
+
+terraform-resource-manage:
+  extends: .HCPt-job
+  stage: apply
+  script:
+    - $CI_SCRIPTS_DIR/tf_ci.sh manage dev "$RESOURCE_ACTION"
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "trigger" && $RESOURCE_ACTION =~ /^(delete|start)$/'
+    - when: never

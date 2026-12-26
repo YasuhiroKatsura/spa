@@ -42,3 +42,10 @@ auth_entra_conf = {
   api_audience = "da5a8d88-2e56-462e-b8d7-a5889de99c54" # gitleaks:allow
   api_scope    = "access_as_user"
 }
+
+# Lambda (Slackからのリソース管理用)
+resource_manage_conf = {
+  gitlab_project_id   = "81863268"
+  gitlab_trigger_ref  = "main"
+  gitlab_api_base_url = "https://gitlab.com"
+}

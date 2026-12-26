@@ -66,3 +66,19 @@ variable "auth_entra_conf" {
     error_message = "When api_stack_enabled is true, auth_entra_conf.api_audience and api_scope must be configured."
   }
 }
+
+# Lambda (Slackからのリソース管理用)
+variable "resource_manage_conf" {
+  type = object({
+    gitlab_project_id   = string
+    gitlab_trigger_ref  = string
+    gitlab_api_base_url = string
+  })
+}
+
+variable "resource_manage_secret" {
+  type = object({
+    slack_signing_secret = string # Slackから届いたリクエストが改ざんされていないことを証明するためのToken
+    gitlab_trigger_token = string # Gitlab Pipeline実行用のToken
+  })
+}
