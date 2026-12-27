@@ -76,17 +76,33 @@ def _verify_slack_request(headers, raw_body, signing_secret, now=None):
 def _parse_command(command_name, text):
     tokens = text.strip().split()
     slash_command = command_name.strip().split(" ", 1)[0]
-    if slash_command in {"/delete", "/show", "/set"}:
+    if slash_command == "/delete-all":
+        if not tokens:
+            return ("delete_all", None, None)
+        raise CommandError(
+            "使い方: `/delete-all`、`/show-flags`、`/set <resource_flag_name> <true|false>`"
+        )
+
+    if slash_command == "/show-flags":
+        if not tokens:
+            return ("show_flags", None, None)
+        raise CommandError(
+            "使い方: `/delete-all`、`/show-flags`、`/set <resource_flag_name> <true|false>`"
+        )
+
+    if slash_command == "/set":
         tokens.insert(0, slash_command[1:])
 
     if not tokens:
-        raise CommandError("使い方: `/delete all`、`/show flags`、`/set <resource_flag_name> <true|false>`")
+        raise CommandError(
+            "使い方: `/delete-all`、`/show-flags`、`/set <resource_flag_name> <true|false>`"
+        )
 
     action = tokens[0].lower()
-    if action == "delete" and tokens[1:] == ["all"]:
+    if action == "delete-all" and len(tokens) == 1:
         return ("delete_all", None, None)
 
-    if action == "show" and tokens[1:] == ["flags"]:
+    if action == "show-flags" and len(tokens) == 1:
         return ("show_flags", None, None)
 
     if action == "set" and len(tokens) == 3:
@@ -101,7 +117,9 @@ def _parse_command(command_name, text):
             raise CommandError("値には`true`または`false`を指定してください。")
         return ("set_flag", flag_name, flag_value)
 
-    raise CommandError("使い方: `/delete all`、`/show flags`、`/set <resource_flag_name> <true|false>`")
+    raise CommandError(
+        "使い方: `/delete-all`、`/show-flags`、`/set <resource_flag_name> <true|false>`"
+    )
 
 
 def _request_json(method, url, token, payload, service_name):
