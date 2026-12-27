@@ -54,12 +54,14 @@ $ pre-commit run --all-files # 全ファイルを対象に実行
 | Phase | 実行環境 | 用途 | トリガ |
 |---|---|---|---|
 | CI | GitLab Managed Runner | gitleaks、tflint、terraform fmt、terraform validate | MR |
+| CI (dev) | GitLab Managed Runner | dev環境のplan | Terraform変更を含むmain以外へのpush |
 | CD (dev/prd) | GitLab Managed Runner | 変更環境のplan | mainへのpush |
 | CD (dev) | GitLab Managed Runner | dev環境のapply | dev関連の変更後、plan成功時 |
 | State (dev/prd) | HCP Terraform | workspaceごとのstate管理 | Terraform CLIから利用 |
 
 ### 基本的な考え方
 - mainへのpush後、変更された環境だけplanを実行する。共通moduleの変更時はroot moduleを持つ全環境をplanする。devに変更があればplan成功後にdevへ自動applyする。
+  - main以外のブランチへTerraform変更をpushした場合は、dev環境のplanだけを実行する。applyは実行しない。
   - `terraform/env/dev`applyは手動承認なしで実行する。`ci/scripts/tf_ci.sh apply`の`terraform apply -auto-approve`が承認プロンプトを省略する。
   - `terraform/env/prd`はplanのみで、applyは自動実行しない。
 - devのapplyはGitLab Runnerを唯一の起動元とする。二重実行を防ぐため、HCP Terraformのdev workspaceではVCS連携を解除し、古いWebhook/API起動も無効化する。
@@ -74,6 +76,7 @@ $ pre-commit run --all-files # 全ファイルを対象に実行
 |---|---|---|---|
 | pre-commit | - | gitleaks, tflint・terraform validate（変更環境。共通module変更時は全環境）, terraform fmt | git commit |
 | CI | lint | gitleaks, tflint（全環境）, terraform fmt, terraform validate（全環境） | MR |
+| CI (dev) | plan | terraform plan | Terraform変更を含むmain以外へのpush |
 | CD (dev/prd) | plan | terraform plan | mainへのpush（変更環境または共通moduleの変更） |
 | CD (dev) | apply | terraform apply -auto-approve | devまたは共通moduleの変更後、dev plan成功時 |
 

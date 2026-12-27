@@ -48,6 +48,9 @@ $ terraform init
 
 ### Terraformセキュリティ方針
 - 秘匿情報はHCP TerraformにSecretとして持たせる。ハードコーディングはNG。
+- Slack署名シークレットとGitLabトリガートークンは、HCP Terraformの`dev` workspaceにそれぞれ別のSensitiveなTerraform変数として設定する。
+  - `resource_manage_slack_signing_secret`
+  - `resource_manage_gitlab_trigger_token`
 
 ## AWSリソース設計方針
 

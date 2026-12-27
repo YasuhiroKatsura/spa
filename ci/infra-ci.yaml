@@ -49,6 +49,24 @@ terraform-fmt:
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
 
+.terraform-branch-push:
+  extends: .HCPt-job
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH && $CI_COMMIT_BRANCH != "main"'
+      changes:
+        - terraform/env/dev/*.tf
+        - terraform/env/dev/**/*
+        - terraform/modules/**/*
+    - when: never
+
+terraform-plan-branch:
+  extends: .terraform-branch-push
+  stage: plan
+  variables:
+    AWS_ENV: dev
+  script:
+    - $CI_SCRIPTS_DIR/tf_ci.sh plan "$AWS_ENV"
+
 .HCPt-job:
   image:
     name: hashicorp/terraform:${TERRAFORM_VERSION}
