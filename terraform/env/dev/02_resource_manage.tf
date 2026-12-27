@@ -46,8 +46,8 @@ resource "aws_lambda_function" "save-resource-cost" {
       GITLAB_PROJECT_ID    = var.resource_manage_conf.gitlab_project_id
       GITLAB_TRIGGER_REF   = var.resource_manage_conf.gitlab_trigger_ref
       GITLAB_API_BASE_URL  = var.resource_manage_conf.gitlab_api_base_url
-      SLACK_SIGNING_SECRET = var.resource_manage_secret.slack_signing_secret
-      GITLAB_TRIGGER_TOKEN = var.resource_manage_secret.gitlab_trigger_token
+      SLACK_SIGNING_SECRET = var.resource_manage_slack_signing_secret
+      GITLAB_TRIGGER_TOKEN = var.resource_manage_gitlab_trigger_token
     }
   }
 }

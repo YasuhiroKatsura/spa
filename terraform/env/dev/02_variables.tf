@@ -76,11 +76,12 @@ variable "resource_manage_conf" {
   })
 }
 
-variable "resource_manage_secret" {
-  type = object({
-    slack_signing_secret = string # Slackから届いたリクエストが改ざんされていないことを証明するためのToken
-    gitlab_trigger_token = string # Gitlab Pipeline実行用のToken
-  })
+variable "resource_manage_slack_signing_secret" {
+  type      = string
+  sensitive = true
+}
 
+variable "resource_manage_gitlab_trigger_token" {
+  type      = string
   sensitive = true
 }
