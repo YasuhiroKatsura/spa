@@ -3,7 +3,7 @@
 set -eu
 
 usage() {
-  echo "Usage: $0 {lint|fmt|plan|apply|manage} [AWS_ENV] [delete|start]" >&2
+  echo "Usage: $0 {lint|fmt|plan|apply|manage} [AWS_ENV]" >&2
   exit 2
 }
 
@@ -77,30 +77,16 @@ run_environment_action() {
 
 run_resource_manage() {
   AWS_ENV="$1"
-  ACTION="$2"
 
   if [ "$AWS_ENV" != "dev" ]; then
     echo "Resource management is only supported for dev" >&2
     exit 2
   fi
 
-  case "$ACTION" in
-    delete)
-      RESOURCE_FLAGS='{"api_tasks_enabled":false,"api_stack_enabled":false,"frontend_edge_enabled":false,"s3_enabled":true,"rds_enabled":false}'
-      ;;
-    start)
-      RESOURCE_FLAGS='{"api_tasks_enabled":true,"api_stack_enabled":true,"frontend_edge_enabled":true,"s3_enabled":true,"rds_enabled":false}'
-      ;;
-    *)
-      echo "Invalid resource management action: $ACTION" >&2
-      exit 2
-      ;;
-  esac
-
   cd "terraform/env/$AWS_ENV"
   terraform init
-  terraform plan -var="resource_flags=$RESOURCE_FLAGS"
-  terraform apply -auto-approve -var="resource_flags=$RESOURCE_FLAGS"
+  terraform plan
+  terraform apply -auto-approve
 }
 
 COMMAND="${1:-}"
@@ -122,8 +108,8 @@ case "$COMMAND" in
     run_environment_action "$COMMAND" "$1"
     ;;
   manage)
-    [ "$#" -eq 2 ] || usage
-    run_resource_manage "$1" "$2"
+    [ "$#" -eq 1 ] || usage
+    run_resource_manage "$1"
     ;;
   *)
     usage

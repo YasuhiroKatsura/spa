@@ -8,7 +8,7 @@ data "aws_subnet" "database" {
 
 # RDS設定
 resource "aws_rds_cluster" "database" {
-  count                       = var.resource_flags.rds_enabled ? 1 : 0
+  count                       = var.resource_flag_rds_enabled == "true" ? 1 : 0
   cluster_identifier          = var.common.project_name
   engine                      = "aurora-postgresql"
   engine_version              = var.database_rds_conf.engine_version
@@ -27,7 +27,7 @@ resource "aws_rds_cluster" "database" {
 }
 
 resource "aws_rds_cluster_instance" "database" {
-  count              = var.resource_flags.rds_enabled ? var.database_rds_conf.instance_count : 0
+  count              = var.resource_flag_rds_enabled == "true" ? var.database_rds_conf.instance_count : 0
   cluster_identifier = aws_rds_cluster.database[0].id
   instance_class     = var.database_rds_conf.instance_class
   engine             = aws_rds_cluster.database[0].engine
@@ -38,7 +38,7 @@ resource "aws_rds_cluster_instance" "database" {
 }
 
 resource "aws_db_subnet_group" "database" {
-  count = var.resource_flags.rds_enabled ? 1 : 0
+  count = var.resource_flag_rds_enabled == "true" ? 1 : 0
   name  = var.common.project_name
   subnet_ids = [
     module.vpc.subnet.private_subnet_ids_by_name.aurora_a,

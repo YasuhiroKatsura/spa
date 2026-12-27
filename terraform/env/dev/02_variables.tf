@@ -1,21 +1,54 @@
 # リソース起動/停止設定
-variable "resource_flags" {
-  type = object({
-    api_tasks_enabled     = bool # ECS Service / Taskを作成・削除する（RDS有効時）
-    api_stack_enabled     = bool # JWT認証付きAPI Gateway、VPC Link、API用ALBを作成・削除する（ECS Serviceは維持）
-    frontend_edge_enabled = bool # Frontend ALB、S3 VPC Endpointを作成・削除する
-    s3_enabled            = bool # Frontend S3 Bucketを作成・削除する
-    rds_enabled           = bool # Aurora cluster、instance、DB subnet group(, 付随してECS Service, Taskも)を作成・削除する
-  })
-
-  validation { # frontend_edge_enabledをtrueにする場合はs3_enabledもtrueとする必要がある
-    condition     = var.resource_flags.s3_enabled || !var.resource_flags.frontend_edge_enabled
-    error_message = "frontend_edge_enabled requires s3_enabled because the frontend edge serves content from the S3 bucket."
-  }
-
+variable "resource_flag_api_tasks_enabled" {
+  type        = string
+  description = "Whether to create ECS services and tasks."
   validation {
-    condition     = !var.resource_flags.api_stack_enabled || var.resource_flags.frontend_edge_enabled
-    error_message = "api_stack_enabled requires frontend_edge_enabled so the API can configure CORS for the SPA origin."
+    condition     = contains(["true", "false"], var.resource_flag_api_tasks_enabled)
+    error_message = "resource_flag_api_tasks_enabled must be the string \"true\" or \"false\"."
+  }
+}
+
+variable "resource_flag_api_stack_enabled" {
+  type        = string
+  description = "Whether to create the API Gateway and API load balancer stack."
+  validation {
+    condition     = contains(["true", "false"], var.resource_flag_api_stack_enabled)
+    error_message = "resource_flag_api_stack_enabled must be the string \"true\" or \"false\"."
+  }
+  validation {
+    condition     = var.resource_flag_api_stack_enabled != "true" || var.resource_flag_frontend_edge_enabled == "true"
+    error_message = "resource_flag_api_stack_enabled requires resource_flag_frontend_edge_enabled to be \"true\" so the API can configure CORS for the SPA origin."
+  }
+}
+
+variable "resource_flag_frontend_edge_enabled" {
+  type        = string
+  description = "Whether to create the frontend load balancer and S3 VPC endpoint."
+  validation {
+    condition     = contains(["true", "false"], var.resource_flag_frontend_edge_enabled)
+    error_message = "resource_flag_frontend_edge_enabled must be the string \"true\" or \"false\"."
+  }
+  validation {
+    condition     = var.resource_flag_frontend_edge_enabled != "true" || var.resource_flag_s3_enabled == "true"
+    error_message = "resource_flag_frontend_edge_enabled requires resource_flag_s3_enabled to be \"true\" because the frontend edge serves content from the S3 bucket."
+  }
+}
+
+variable "resource_flag_s3_enabled" {
+  type        = string
+  description = "Whether to create the frontend S3 bucket."
+  validation {
+    condition     = contains(["true", "false"], var.resource_flag_s3_enabled)
+    error_message = "resource_flag_s3_enabled must be the string \"true\" or \"false\"."
+  }
+}
+
+variable "resource_flag_rds_enabled" {
+  type        = string
+  description = "Whether to create the Aurora database."
+  validation {
+    condition     = contains(["true", "false"], var.resource_flag_rds_enabled)
+    error_message = "resource_flag_rds_enabled must be the string \"true\" or \"false\"."
   }
 }
 
@@ -59,11 +92,11 @@ variable "auth_entra_conf" {
   })
 
   validation {
-    condition = !var.resource_flags.api_stack_enabled || (
+    condition = var.resource_flag_api_stack_enabled != "true" || (
       trimspace(var.auth_entra_conf.api_audience) != "" &&
       trimspace(var.auth_entra_conf.api_scope) != ""
     )
-    error_message = "When api_stack_enabled is true, auth_entra_conf.api_audience and api_scope must be configured."
+    error_message = "When resource_flag_api_stack_enabled is true, auth_entra_conf.api_audience and api_scope must be configured."
   }
 }
 
@@ -82,6 +115,11 @@ variable "resource_manage_slack_signing_secret" {
 }
 
 variable "resource_manage_gitlab_trigger_token" {
+  type      = string
+  sensitive = true
+}
+
+variable "resource_manage_hcp_token" {
   type      = string
   sensitive = true
 }

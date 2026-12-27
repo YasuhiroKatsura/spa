@@ -1,7 +1,9 @@
 common = { # プロジェクト共通の設定
-  project_name = "spa"
-  env          = "dev"
-  region       = "ap-northeast-1"
+  project_name                 = "spa"
+  env                          = "dev"
+  region                       = "ap-northeast-1"
+  hcp_terraform_organization   = "okamura"
+  hcp_terraform_workspace_name = "dev"
 }
 
 self_signed_cert_conf = {

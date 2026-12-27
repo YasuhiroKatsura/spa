@@ -1,6 +1,6 @@
 # API Gateway設定
 resource "aws_apigatewayv2_api" "api" {
-  count         = var.resource_flags.api_stack_enabled ? 1 : 0
+  count         = var.resource_flag_api_stack_enabled == "true" ? 1 : 0
   name          = var.common.project_name
   protocol_type = "HTTP"
 
@@ -13,7 +13,7 @@ resource "aws_apigatewayv2_api" "api" {
 }
 
 resource "aws_apigatewayv2_authorizer" "jwt" {
-  count            = var.resource_flags.api_stack_enabled ? 1 : 0
+  count            = var.resource_flag_api_stack_enabled == "true" ? 1 : 0
   api_id           = aws_apigatewayv2_api.api[0].id
   name             = "${var.common.project_name}-entra-jwt"
   authorizer_type  = "JWT"                             # APIGW組み込みのJWT Authorizorを使用
@@ -26,14 +26,14 @@ resource "aws_apigatewayv2_authorizer" "jwt" {
 }
 
 resource "aws_apigatewayv2_stage" "api" {
-  count       = var.resource_flags.api_stack_enabled ? 1 : 0
+  count       = var.resource_flag_api_stack_enabled == "true" ? 1 : 0
   api_id      = aws_apigatewayv2_api.api[0].id
   name        = "dev"
   auto_deploy = true
 }
 
 resource "aws_apigatewayv2_route" "api" {
-  count     = var.resource_flags.api_stack_enabled ? 1 : 0
+  count     = var.resource_flag_api_stack_enabled == "true" ? 1 : 0
   api_id    = aws_apigatewayv2_api.api[0].id
   route_key = "$default"
   target    = "integrations/${aws_apigatewayv2_integration.api[0].id}"
@@ -46,7 +46,7 @@ resource "aws_apigatewayv2_route" "api" {
 }
 
 resource "aws_apigatewayv2_integration" "api" {
-  count                  = var.resource_flags.api_stack_enabled ? 1 : 0
+  count                  = var.resource_flag_api_stack_enabled == "true" ? 1 : 0
   api_id                 = aws_apigatewayv2_api.api[0].id
   integration_type       = "HTTP_PROXY"
   integration_method     = "ANY"
@@ -58,7 +58,7 @@ resource "aws_apigatewayv2_integration" "api" {
 }
 
 resource "aws_apigatewayv2_vpc_link" "api" {
-  count = var.resource_flags.api_stack_enabled ? 1 : 0
+  count = var.resource_flag_api_stack_enabled == "true" ? 1 : 0
   name  = "${var.common.project_name}-for-apigw"
   subnet_ids = [
     module.vpc.subnet.private_subnet_ids_by_name.alb_a,
@@ -69,7 +69,7 @@ resource "aws_apigatewayv2_vpc_link" "api" {
 
 # ALB設定
 resource "aws_lb" "api" {
-  count              = var.resource_flags.api_stack_enabled ? 1 : 0
+  count              = var.resource_flag_api_stack_enabled == "true" ? 1 : 0
   name               = "${var.common.project_name}-for-ecs"
   internal           = true
   load_balancer_type = "application"
@@ -83,7 +83,7 @@ resource "aws_lb" "api" {
 }
 
 resource "aws_lb_target_group" "api" {
-  count       = var.resource_flags.api_stack_enabled ? 1 : 0
+  count       = var.resource_flag_api_stack_enabled == "true" ? 1 : 0
   name        = "${var.common.project_name}-for-ecs"
   port        = 80
   protocol    = "HTTP"
@@ -101,7 +101,7 @@ resource "aws_lb_target_group" "api" {
 }
 
 resource "aws_lb_listener" "api" {
-  count             = var.resource_flags.api_stack_enabled ? 1 : 0
+  count             = var.resource_flag_api_stack_enabled == "true" ? 1 : 0
   load_balancer_arn = aws_lb.api[0].arn
   port              = 80
   protocol          = "HTTP"
@@ -118,7 +118,7 @@ resource "aws_ecs_cluster" "api" {
 }
 
 resource "aws_ecs_task_definition" "api_main" {
-  count                    = var.resource_flags.rds_enabled ? 1 : 0
+  count                    = var.resource_flag_rds_enabled == "true" ? 1 : 0
   family                   = "${var.common.project_name}-${var.api_ecs_conf.main.name}"
   cpu                      = var.api_ecs_conf.main.task_cpu
   memory                   = var.api_ecs_conf.main.task_memory
@@ -146,7 +146,7 @@ resource "aws_ecs_task_definition" "api_main" {
 }
 
 resource "aws_ecs_service" "api_main" {
-  count                  = var.resource_flags.api_tasks_enabled && var.resource_flags.rds_enabled ? 1 : 0
+  count                  = var.resource_flag_api_tasks_enabled == "true" && var.resource_flag_rds_enabled == "true" ? 1 : 0
   name                   = "${var.common.project_name}-${var.api_ecs_conf.main.name}"
   cluster                = aws_ecs_cluster.api.id
   task_definition        = aws_ecs_task_definition.api_main[0].arn
@@ -165,7 +165,7 @@ resource "aws_ecs_service" "api_main" {
   }
 
   dynamic "load_balancer" {
-    for_each = var.resource_flags.api_stack_enabled ? [true] : []
+    for_each = var.resource_flag_api_stack_enabled == "true" ? [true] : []
     content {
       target_group_arn = aws_lb_target_group.api[0].arn
       container_name   = "${var.common.project_name}-${var.api_ecs_conf.main.name}"

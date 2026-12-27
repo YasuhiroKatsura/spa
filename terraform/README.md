@@ -51,6 +51,8 @@ $ terraform init
 - Slack署名シークレットとGitLabトリガートークンは、HCP Terraformの`dev` workspaceにそれぞれ別のSensitiveなTerraform変数として設定する。
   - `resource_manage_slack_signing_secret`
   - `resource_manage_gitlab_trigger_token`
+- HCP Terraform API tokenもSensitiveなTerraform変数`resource_manage_hcp_token`として設定する。Lambdaが`okamura/dev`のTerraform変数を読み書きできる権限を付与する。
+- HCP Terraformのorganization名とworkspace名は`01_variables.auto.tfvars`の`common`で設定する。
 
 ## AWSリソース設計方針
 
@@ -70,7 +72,7 @@ $ terraform init
 - API Gateway JWT AuthorizerでMicrosoft Entra IDアクセストークンの署名、issuer、audience、有効期限を検証する。すべてのAPIルートに`auth_entra_conf.api_scope`のスコープを要求する。
 - `auth_entra_conf.api_audience`にはEntra IDでAPIとして公開したアプリケーションのaudienceを、`api_scope`にはトークンの`scp`クレームに含まれるスコープ名を設定する。SPAにはAPI用アクセストークンを`Authorization: Bearer`で送信させる。
 - API GatewayのCORSはフロントエンドALBのHTTPSオリジンだけを許可する。
-- API Gatewayとフロントエンドの実リソースを使う場合は`api_stack_enabled`と`frontend_edge_enabled`を有効化する。API Gateway/VPC Link/ALBには利用料金が発生するため、停止用フラグは有効化しない設定のままとする。
+- API Gatewayとフロントエンドの実リソースを使う場合は`resource_flag_api_stack_enabled`と`resource_flag_frontend_edge_enabled`を有効化する。API Gateway/VPC Link/ALBには利用料金が発生するため、停止用フラグは有効化しない設定のままとする。
 - コンテナイメージには`amazoncorretto:21-alpine`を採用する。
   - SpringBoot開発におけるデファクトスタンダード。軽量。
   - AWSによる無償LTSサポートあり。
@@ -87,53 +89,52 @@ $ terraform init
 
 
 ## AWSリソース停止・削除方針
-- 利用しない期間は、running costが発生するリソースを`resource_flags`でまとめて削除する。
-- `resource_flags`は削除・起動の対象範囲を制御するHCP TerraformのTerraform変数として管理する。
-- リポジトリの`02_variables.auto.tfvars`には`resource_flags`の値を持たせず、HCP Terraformの`dev` workspaceで値を管理する。
-- Slackからは変数を直接変更せず、GitLab Pipeline経由でworkspace変数を更新し、同じrunでplanとapplyを実行する。
+- 利用しない期間は、個別のstring変数でrunning costが発生するリソースを削除する。
+- 各フラグはHCP Terraformの`dev` workspaceで、`"true"`または`"false"`のstring値を持つ個別のTerraform変数として管理する。以前の`resource_flags` object変数は削除する。
+- リポジトリの`02_variables.auto.tfvars`にはフラグの値を持たせず、HCP Terraformのworkspaceで値を管理する。
+- Slack操作ではLambdaがHCP Terraform APIでworkspace変数を更新してから、GitLab Pipelineを起動する。Pipelineは更新済みのworkspace変数でplan/applyする。
+- `/show flags`は5つのフラグをSlackに表示する。`/set <resource_flag_name> <true|false>`は指定したフラグを更新してPipelineを起動する。
+- `/delete all`は5つすべてを`"false"`にしてPipelineを起動する。Auroraの最終スナップショットは現在の設定でスキップされ、S3バケットも削除対象になるため、データは失われる。
+- Slack Appの`/delete`、`/show`、`/set`のRequest URLは、API Gatewayの`POST /save-resource-cost` endpointに設定する。
 
-### resource_flagsの各変数
+### 各フラグ変数
 
 | 変数 | 説明 | 備考 |
 | --- | --- | --- |
-| `api_tasks_enabled` | ECS Serviceを作成・削除するフラグ | RDSが有効な場合にのみServiceを作成する。`api_stack_enabled`とは独立した制御である |
-| `api_stack_enabled` | API Gateway、JWT Authorizer、VPC Link、API用ALBと関連リソースを作成・削除するフラグ | ECS Serviceは維持または削除される。`api_tasks_enabled`とは別で制御する |
-| `frontend_edge_enabled` | Frontend用ALB、S3 VPC Endpoint、ACM証明書と関連リソースを作成・削除するフラグ | Frontendのエッジリソースをまとめて制御する。`true`にする場合は`s3_enabled=true`が必要 |
-| `s3_enabled` | Frontend用S3バケットとバケット設定を作成・削除するフラグ | 削除時はバケット内オブジェクトも失うため、既存S3リソースは保護対象として原則`true`を維持する |
-| `rds_enabled` | Aurora cluster、instance、DB subnet groupと、必要に応じてECS Task Definition / Serviceを作成・削除するフラグ | ステートフルリソースであり、データ保持が必要な場合は削除前バックアップと復元手順が必要 |
+| `resource_flag_api_tasks_enabled` | ECS Serviceを作成・削除するstringフラグ | `"true"`または`"false"`。RDSが有効な場合にのみServiceを作成する |
+| `resource_flag_api_stack_enabled` | API Gateway、JWT Authorizer、VPC Link、API用ALBと関連リソースを作成・削除するstringフラグ | `"true"`の場合は`resource_flag_frontend_edge_enabled`も`"true"`にする |
+| `resource_flag_frontend_edge_enabled` | Frontend用ALB、S3 VPC Endpoint、ACM証明書と関連リソースを作成・削除するstringフラグ | `"true"`の場合は`resource_flag_s3_enabled`も`"true"`にする |
+| `resource_flag_s3_enabled` | Frontend用S3バケットとバケット設定を作成・削除するstringフラグ | 削除時はバケット内オブジェクトも失うため、原則`"true"`を維持する |
+| `resource_flag_rds_enabled` | Aurora cluster、instance、DB subnet groupと、必要に応じてECS Task Definition / Serviceを作成・削除するstringフラグ | ステートフルリソース。削除前にバックアップと復元手順を確認する |
 
-### 削除・起動時の組み合わせ
+### 通常の停止・起動で使うフラグの組み合わせ
 
-削除時は、不要な課金リソースをまとめて削除し、既存S3バケットだけを保持する。
+通常の停止では不要な課金リソースを削除し、既存S3バケットを保持する。Slackの`/delete all`はこの例とは異なり、すべてのフラグを`"false"`にしてS3も削除対象にする。
 
 ```hcl
-resource_flags = {
-  api_tasks_enabled     = false
-  api_stack_enabled     = false
-  frontend_edge_enabled = false
-  s3_enabled            = true
-  rds_enabled           = false
-}
+resource_flag_api_tasks_enabled     = "false"
+resource_flag_api_stack_enabled     = "false"
+resource_flag_frontend_edge_enabled = "false"
+resource_flag_s3_enabled            = "true"
+resource_flag_rds_enabled           = "false"
 ```
 
 起動時は通常稼働する構成へ戻す。
 
 ```hcl
-resource_flags = {
-  api_tasks_enabled     = true
-  api_stack_enabled     = true
-  frontend_edge_enabled = true
-  s3_enabled            = true
-  rds_enabled           = false
-}
+resource_flag_api_tasks_enabled     = "true"
+resource_flag_api_stack_enabled     = "true"
+resource_flag_frontend_edge_enabled = "true"
+resource_flag_s3_enabled            = "true"
+resource_flag_rds_enabled           = "false"
 ```
 
 この起動例では、ECS APIとFrontend、API Gateway、ALBは稼働するが、RDSはデータ未投入のため現在の設定のまま無効とする。
 
 ### 変数間の依存関係
 
-- `api_tasks_enabled=true`かつ`rds_enabled=false`の場合、ECS Serviceは作成されない。
-- `rds_enabled=false`の場合、DB接続情報を含むECS Task Definitionも削除される。
-- `api_stack_enabled=true`の場合、FrontendのCORS設定にFrontend ALBが必要なため`frontend_edge_enabled=true`が必要。
-- `frontend_edge_enabled=true`の場合、FrontendがS3からコンテンツを配信するため`s3_enabled=true`が必要。
-- `s3_enabled=false`は、バケットが空であってもバージョンやオブジェクトの設定によって削除に失敗する可能性がある。既存バケットを残す場合は常に`s3_enabled=true`とする。
+- `resource_flag_api_tasks_enabled="true"`かつ`resource_flag_rds_enabled="false"`の場合、ECS Serviceは作成されない。
+- `resource_flag_rds_enabled="false"`の場合、DB接続情報を含むECS Task Definitionも削除される。
+- `resource_flag_api_stack_enabled="true"`の場合、FrontendのCORS設定にFrontend ALBが必要なため`resource_flag_frontend_edge_enabled="true"`が必要。
+- `resource_flag_frontend_edge_enabled="true"`の場合、FrontendがS3からコンテンツを配信するため`resource_flag_s3_enabled="true"`が必要。
+- `resource_flag_s3_enabled="false"`は、バケットが空であってもバージョンやオブジェクトの設定によって削除に失敗する可能性がある。既存バケットを残す場合は常に`resource_flag_s3_enabled="true"`とする。

@@ -1,9 +1,11 @@
 # プロジェクト共通の設定
 variable "common" {
   type = object({
-    project_name = string
-    env          = string
-    region       = string
+    project_name                 = string
+    env                          = string
+    region                       = string
+    hcp_terraform_organization   = string
+    hcp_terraform_workspace_name = string
   })
 }
 

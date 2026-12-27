@@ -68,6 +68,7 @@ $ pre-commit run --all-files # 全ファイルを対象に実行
 - HCP TerraformのworkspaceはCLI-driven workflowにし、Execution ModeをRemoteにする。GitLab RunnerからTerraform CLIでrunを開始し、Terraformの実処理とAWSへの変更はHCP Terraform側で行い、HCP Terraformがstateを管理する。
   - Terraformの`cloud`設定とworkspaceは維持する。HCP TerraformへのtokenはGitLab CI変数として渡す。
   - AWS認証情報やTerraform変数はHCP workspaceまたはVariable Setに設定し、RunnerへAWS認証情報を直接持たせない。
+- Slackのリソース管理LambdaはHCP Terraform APIでdev workspaceのresource flagを更新した後、GitLab Pipelineをtriggerする。trigger pipelineはworkspaceの値でplan/applyを実行する。
 - mainを保護し、MR pipelineが成功した変更だけをマージできるようにする。mainへ直接pushできる設定の場合、MRのCI成功をデプロイ条件として保証できない。
 - HCP Terraformのworkspaceは環境ごとに分ける。
 
