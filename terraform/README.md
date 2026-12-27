@@ -93,9 +93,9 @@ $ terraform init
 - 各フラグはHCP Terraformの`dev` workspaceで、`"true"`または`"false"`のstring値を持つ個別のTerraform変数として管理する。以前の`resource_flags` object変数は削除する。
 - リポジトリの`02_variables.auto.tfvars`にはフラグの値を持たせず、HCP Terraformのworkspaceで値を管理する。
 - Slack操作ではLambdaがHCP Terraform APIでworkspace変数を更新してから、GitLab Pipelineを起動する。Pipelineは更新済みのworkspace変数でplan/applyする。
-- `/show flags`は5つのフラグをSlackに表示する。`/set <resource_flag_name> <true|false>`は指定したフラグを更新してPipelineを起動する。
-- `/delete all`は5つすべてを`"false"`にしてPipelineを起動する。Auroraの最終スナップショットは現在の設定でスキップされ、S3バケットも削除対象になるため、データは失われる。
-- Slack Appの`/delete`、`/show`、`/set`のRequest URLは、API Gatewayの`POST /save-resource-cost` endpointに設定する。
+- `/show-flags`は5つのフラグをSlackに表示する。`/set <resource_flag_name> <true|false>`は指定したフラグを更新してPipelineを起動する。
+- `/delete-all`は5つすべてを`"false"`にしてPipelineを起動する。Auroraの最終スナップショットは現在の設定でスキップされ、S3バケットも削除対象になるため、データは失われる。
+- Slack Appの`/delete-all`、`/show-flags`、`/set`のRequest URLは、API Gatewayの`POST /save-resource-cost` endpointに設定する。
 
 ### 各フラグ変数
 
@@ -109,7 +109,7 @@ $ terraform init
 
 ### 通常の停止・起動で使うフラグの組み合わせ
 
-通常の停止では不要な課金リソースを削除し、既存S3バケットを保持する。Slackの`/delete all`はこの例とは異なり、すべてのフラグを`"false"`にしてS3も削除対象にする。
+通常の停止では不要な課金リソースを削除し、既存S3バケットを保持する。Slackの`/delete-all`はこの例とは異なり、すべてのフラグを`"false"`にしてS3も削除対象にする。
 
 ```hcl
 resource_flag_api_tasks_enabled     = "false"

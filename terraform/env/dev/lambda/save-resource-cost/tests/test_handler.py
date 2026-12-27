@@ -14,11 +14,11 @@ import handler
 class HandlerTests(unittest.TestCase):
     def test_parses_supported_slash_command_forms(self):
         self.assertEqual(
-            handler._parse_command("/delete", "all"),
+            handler._parse_command("/delete-all", ""),
             ("delete_all", None, None),
         )
         self.assertEqual(
-            handler._parse_command("/show", "flags"),
+            handler._parse_command("/show-flags", ""),
             ("show_flags", None, None),
         )
         self.assertEqual(
@@ -28,6 +28,12 @@ class HandlerTests(unittest.TestCase):
             ),
             ("set_flag", "resource_flag_s3_enabled", "false"),
         )
+
+    def test_rejects_arguments_for_standalone_slash_commands(self):
+        with self.assertRaises(handler.CommandError):
+            handler._parse_command("/delete-all", "all")
+        with self.assertRaises(handler.CommandError):
+            handler._parse_command("/show-flags", "flags")
 
     def test_parses_commands_from_a_single_slash_command(self):
         self.assertEqual(
@@ -44,7 +50,7 @@ class HandlerTests(unittest.TestCase):
     def test_verifies_slack_signature_and_rejects_stale_requests(self):
         secret = "test-signing-secret"
         timestamp = "1700000000"
-        body = "command=%2Fshow&text=flags"
+        body = "command=%2Fshow-flags&text="
         signature_base = f"v0:{timestamp}:{body}".encode("utf-8")
         digest = hmac.new(
             secret.encode("utf-8"),
