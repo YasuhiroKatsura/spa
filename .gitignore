@@ -23,6 +23,8 @@ frontend/node_modules
 # Logs
 logs
 *.log
+terraform/env/dev/lambda/save-resource-cost.zip
+__pycache__/
 
 # Chat notes
 /chat/

@@ -118,3 +118,8 @@ variable "resource_manage_gitlab_trigger_token" {
   type      = string
   sensitive = true
 }
+
+variable "resource_manage_hcp_token" {
+  type      = string
+  sensitive = true
+}

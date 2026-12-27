@@ -30,7 +30,7 @@ resource "aws_apigatewayv2_integration" "save-resource-cost" {
 data "archive_file" "save-resource-cost" {
   type        = "zip"
   source_dir  = "${path.root}/lambda/save-resource-cost/src"
-  output_path = "${path.root}/lambda/save-resource-cost/src/save-resource-cost.zip"
+  output_path = "${path.root}/lambda/save-resource-cost.zip"
 }
 
 resource "aws_lambda_function" "save-resource-cost" {
@@ -39,17 +39,45 @@ resource "aws_lambda_function" "save-resource-cost" {
   source_code_hash = data.archive_file.save-resource-cost.output_base64sha256
   runtime          = "python3.15"
   role             = module.iam.arn["lambda-resource-manage"]
-  handler          = "save-resource-cost.handler"
+  handler          = "handler.lambda_handler"
+  timeout          = 30
 
   environment {
     variables = {
-      GITLAB_PROJECT_ID    = var.resource_manage_conf.gitlab_project_id
-      GITLAB_TRIGGER_REF   = var.resource_manage_conf.gitlab_trigger_ref
-      GITLAB_API_BASE_URL  = var.resource_manage_conf.gitlab_api_base_url
-      SLACK_SIGNING_SECRET = var.resource_manage_slack_signing_secret
-      GITLAB_TRIGGER_TOKEN = var.resource_manage_gitlab_trigger_token
+      GITLAB_PROJECT_ID            = var.resource_manage_conf.gitlab_project_id
+      GITLAB_TRIGGER_REF           = var.resource_manage_conf.gitlab_trigger_ref
+      GITLAB_API_BASE_URL          = var.resource_manage_conf.gitlab_api_base_url
+      HCP_TERRAFORM_ORGANIZATION   = var.common.hcp_terraform_organization
+      HCP_TERRAFORM_WORKSPACE_NAME = var.common.hcp_terraform_workspace_name
+      SLACK_SIGNING_SECRET         = var.resource_manage_slack_signing_secret
+      GITLAB_TRIGGER_TOKEN         = var.resource_manage_gitlab_trigger_token
+      HCP_TERRAFORM_TOKEN          = var.resource_manage_hcp_token
     }
   }
+}
+
+data "aws_caller_identity" "current" {}
+
+resource "aws_iam_role_policy" "resource_manage_async_invoke" {
+  name = "${var.common.project_name}-resource-manage-async-invoke"
+  role = "${var.common.project_name}-lambda-resource-manage"
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect   = "Allow"
+      Action   = ["lambda:InvokeFunction"]
+      Resource = "arn:aws:lambda:${var.common.region}:${data.aws_caller_identity.current.account_id}:function:${var.common.project_name}-save-resource-cost"
+    }]
+  })
+
+  depends_on = [module.iam]
+}
+
+resource "aws_lambda_function_event_invoke_config" "resource_manage_async" {
+  function_name                = aws_lambda_function.save-resource-cost.function_name
+  maximum_retry_attempts       = 0
+  maximum_event_age_in_seconds = 60
 }
 
 resource "aws_lambda_permission" "save-resource-cost" {

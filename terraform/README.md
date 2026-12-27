@@ -51,6 +51,8 @@ $ terraform init
 - Slack署名シークレットとGitLabトリガートークンは、HCP Terraformの`dev` workspaceにそれぞれ別のSensitiveなTerraform変数として設定する。
   - `resource_manage_slack_signing_secret`
   - `resource_manage_gitlab_trigger_token`
+- HCP Terraform API tokenもSensitiveなTerraform変数`resource_manage_hcp_token`として設定する。Lambdaが`okamura/dev`のTerraform変数を読み書きできる権限を付与する。
+- HCP Terraformのorganization名とworkspace名は`01_variables.auto.tfvars`の`common`で設定する。
 
 ## AWSリソース設計方針
 
@@ -90,7 +92,10 @@ $ terraform init
 - 利用しない期間は、個別のstring変数でrunning costが発生するリソースを削除する。
 - 各フラグはHCP Terraformの`dev` workspaceで、`"true"`または`"false"`のstring値を持つ個別のTerraform変数として管理する。以前の`resource_flags` object変数は削除する。
 - リポジトリの`02_variables.auto.tfvars`にはフラグの値を持たせず、HCP Terraformのworkspaceで値を管理する。
-- Slack操作ではGitLab Pipelineから個別の`-var`値をplan/applyに渡す。workspace変数自体は変更しない。
+- Slack操作ではLambdaがHCP Terraform APIでworkspace変数を更新してから、GitLab Pipelineを起動する。Pipelineは更新済みのworkspace変数でplan/applyする。
+- `/show flags`は5つのフラグをSlackに表示する。`/set <resource_flag_name> <true|false>`は指定したフラグを更新してPipelineを起動する。
+- `/delete all`は5つすべてを`"false"`にしてPipelineを起動する。Auroraの最終スナップショットは現在の設定でスキップされ、S3バケットも削除対象になるため、データは失われる。
+- Slack Appの`/delete`、`/show`、`/set`のRequest URLは、API Gatewayの`POST /save-resource-cost` endpointに設定する。
 
 ### 各フラグ変数
 
@@ -102,9 +107,9 @@ $ terraform init
 | `resource_flag_s3_enabled` | Frontend用S3バケットとバケット設定を作成・削除するstringフラグ | 削除時はバケット内オブジェクトも失うため、原則`"true"`を維持する |
 | `resource_flag_rds_enabled` | Aurora cluster、instance、DB subnet groupと、必要に応じてECS Task Definition / Serviceを作成・削除するstringフラグ | ステートフルリソース。削除前にバックアップと復元手順を確認する |
 
-### 削除・起動時の組み合わせ
+### 通常の停止・起動で使うフラグの組み合わせ
 
-削除時は、不要な課金リソースをまとめて削除し、既存S3バケットだけを保持する。
+通常の停止では不要な課金リソースを削除し、既存S3バケットを保持する。Slackの`/delete all`はこの例とは異なり、すべてのフラグを`"false"`にしてS3も削除対象にする。
 
 ```hcl
 resource_flag_api_tasks_enabled     = "false"
