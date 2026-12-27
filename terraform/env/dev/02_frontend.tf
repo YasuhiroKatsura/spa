@@ -1,11 +1,11 @@
 # S3設定
 resource "aws_s3_bucket" "frontend" {
-  count         = var.resource_flags.s3_enabled ? 1 : 0
+  count         = var.resource_flag_s3_enabled == "true" ? 1 : 0
   bucket_prefix = "${var.common.project_name}-okmr-"
 }
 
 resource "aws_s3_bucket_versioning" "frontend" {
-  count  = var.resource_flags.s3_enabled ? 1 : 0
+  count  = var.resource_flag_s3_enabled == "true" ? 1 : 0
   bucket = aws_s3_bucket.frontend[0].id
 
   versioning_configuration {
@@ -14,7 +14,7 @@ resource "aws_s3_bucket_versioning" "frontend" {
 }
 
 resource "aws_s3_bucket_public_access_block" "frontend" {
-  count                   = var.resource_flags.s3_enabled ? 1 : 0
+  count                   = var.resource_flag_s3_enabled == "true" ? 1 : 0
   bucket                  = aws_s3_bucket.frontend[0].id
   block_public_acls       = true
   ignore_public_acls      = true
@@ -23,7 +23,7 @@ resource "aws_s3_bucket_public_access_block" "frontend" {
 }
 
 resource "aws_s3_bucket_policy" "frontend" {
-  count  = var.resource_flags.s3_enabled && var.resource_flags.frontend_edge_enabled ? 1 : 0
+  count  = var.resource_flag_s3_enabled == "true" && var.resource_flag_frontend_edge_enabled == "true" ? 1 : 0
   bucket = aws_s3_bucket.frontend[0].id
   policy = templatefile("${path.root}/templates/${var.frontend_s3_conf.bucket_policy_file}", {
     bucket_name     = aws_s3_bucket.frontend[0].bucket
@@ -32,7 +32,7 @@ resource "aws_s3_bucket_policy" "frontend" {
 }
 
 resource "aws_vpc_endpoint" "s3" {
-  count              = var.resource_flags.frontend_edge_enabled ? 1 : 0
+  count              = var.resource_flag_frontend_edge_enabled == "true" ? 1 : 0
   vpc_id             = module.vpc.vpc.id
   service_name       = "com.amazonaws.${var.common.region}.s3"
   vpc_endpoint_type  = "Interface"
@@ -42,7 +42,7 @@ resource "aws_vpc_endpoint" "s3" {
 
 # 自己証明書をACMにインポート
 resource "aws_acm_certificate" "frontend" {
-  count            = var.resource_flags.frontend_edge_enabled ? 1 : 0
+  count            = var.resource_flag_frontend_edge_enabled == "true" ? 1 : 0
   private_key      = module.self_signed_cert[0].private_key_pem
   certificate_body = module.self_signed_cert[0].certificate_pem
 
@@ -52,7 +52,7 @@ resource "aws_acm_certificate" "frontend" {
 }
 
 data "aws_network_interface" "vpc_endpt_s3" {
-  for_each = var.resource_flags.frontend_edge_enabled ? var.vpc_conf.public_subnets : {}
+  for_each = var.resource_flag_frontend_edge_enabled == "true" ? var.vpc_conf.public_subnets : {}
 
   filter {
     name   = "description"
@@ -72,7 +72,7 @@ data "aws_network_interface" "vpc_endpt_s3" {
 
 # ALB設定
 resource "aws_lb" "frontend" {
-  count              = var.resource_flags.frontend_edge_enabled ? 1 : 0
+  count              = var.resource_flag_frontend_edge_enabled == "true" ? 1 : 0
   name               = "${var.common.project_name}-okmr"
   internal           = false
   load_balancer_type = "application"
@@ -83,7 +83,7 @@ resource "aws_lb" "frontend" {
 }
 
 resource "aws_lb_listener" "frontend_https" {
-  count             = var.resource_flags.frontend_edge_enabled ? 1 : 0
+  count             = var.resource_flag_frontend_edge_enabled == "true" ? 1 : 0
   load_balancer_arn = aws_lb.frontend[0].arn
   port              = 443
   protocol          = "HTTPS"
@@ -102,7 +102,7 @@ resource "aws_lb_listener" "frontend_https" {
 }
 
 resource "aws_lb_listener" "frontend_http" {
-  count             = var.resource_flags.frontend_edge_enabled ? 1 : 0
+  count             = var.resource_flag_frontend_edge_enabled == "true" ? 1 : 0
   load_balancer_arn = aws_lb.frontend[0].arn
   port              = 80
   protocol          = "HTTP"
@@ -119,7 +119,7 @@ resource "aws_lb_listener" "frontend_http" {
 }
 
 resource "aws_lb_listener_rule" "frontend" {
-  count        = var.resource_flags.frontend_edge_enabled ? 1 : 0
+  count        = var.resource_flag_frontend_edge_enabled == "true" ? 1 : 0
   listener_arn = aws_lb_listener.frontend_https[0].arn
   priority     = 1
 
@@ -169,7 +169,7 @@ resource "aws_lb_listener_rule" "frontend" {
 }
 
 resource "aws_lb_target_group" "frontend" {
-  count       = var.resource_flags.frontend_edge_enabled ? 1 : 0
+  count       = var.resource_flag_frontend_edge_enabled == "true" ? 1 : 0
   name        = "${var.common.project_name}-for-s3"
   port        = 443
   protocol    = "HTTPS"

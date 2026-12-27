@@ -86,10 +86,18 @@ run_resource_manage() {
 
   case "$ACTION" in
     delete)
-      RESOURCE_FLAGS='{"api_tasks_enabled":false,"api_stack_enabled":false,"frontend_edge_enabled":false,"s3_enabled":true,"rds_enabled":false}'
+      API_TASKS_ENABLED=false
+      API_STACK_ENABLED=false
+      FRONTEND_EDGE_ENABLED=false
+      S3_ENABLED=true
+      RDS_ENABLED=false
       ;;
     start)
-      RESOURCE_FLAGS='{"api_tasks_enabled":true,"api_stack_enabled":true,"frontend_edge_enabled":true,"s3_enabled":true,"rds_enabled":false}'
+      API_TASKS_ENABLED=true
+      API_STACK_ENABLED=true
+      FRONTEND_EDGE_ENABLED=true
+      S3_ENABLED=true
+      RDS_ENABLED=false
       ;;
     *)
       echo "Invalid resource management action: $ACTION" >&2
@@ -99,8 +107,18 @@ run_resource_manage() {
 
   cd "terraform/env/$AWS_ENV"
   terraform init
-  terraform plan -var="resource_flags=$RESOURCE_FLAGS"
-  terraform apply -auto-approve -var="resource_flags=$RESOURCE_FLAGS"
+  terraform plan \
+    -var="resource_flag_api_tasks_enabled=$API_TASKS_ENABLED" \
+    -var="resource_flag_api_stack_enabled=$API_STACK_ENABLED" \
+    -var="resource_flag_frontend_edge_enabled=$FRONTEND_EDGE_ENABLED" \
+    -var="resource_flag_s3_enabled=$S3_ENABLED" \
+    -var="resource_flag_rds_enabled=$RDS_ENABLED"
+  terraform apply -auto-approve \
+    -var="resource_flag_api_tasks_enabled=$API_TASKS_ENABLED" \
+    -var="resource_flag_api_stack_enabled=$API_STACK_ENABLED" \
+    -var="resource_flag_frontend_edge_enabled=$FRONTEND_EDGE_ENABLED" \
+    -var="resource_flag_s3_enabled=$S3_ENABLED" \
+    -var="resource_flag_rds_enabled=$RDS_ENABLED"
 }
 
 COMMAND="${1:-}"

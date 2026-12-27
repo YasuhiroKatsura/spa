@@ -18,7 +18,7 @@ module "iam" { # IAM設定
 }
 
 module "self_signed_cert" {
-  count  = var.resource_flags.frontend_edge_enabled ? 1 : 0
+  count  = var.resource_flag_frontend_edge_enabled == "true" ? 1 : 0
   source = "../../modules/self_signed_cert"
 
   domain_name = var.self_signed_cert_conf.domain_name
